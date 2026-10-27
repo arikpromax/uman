@@ -145,12 +145,74 @@ function nowMin(){
   return d.getHours()*60 + d.getMinutes();
 }
 
-/* null — години не задані; інакше кажемо, відчинено зараз чи ні */
+/* Дата за Києвом (РРРР-ММ-ДД) і день тижня: 0 — неділя, 1 — понеділок…
+   offset — на скільки днів уперед від сьогодні. */
+function kyivDay(offset){
+  const d = new Date(Date.now() + (offset || 0) * 864e5);
+  try{
+    const p = {};
+    new Intl.DateTimeFormat('en-CA', { timeZone:'Europe/Kyiv', year:'numeric', month:'2-digit', day:'2-digit' })
+      .formatToParts(d).forEach(x => { p[x.type] = x.value; });
+    if(p.year && p.month && p.day)
+      return { iso: p.year + '-' + p.month + '-' + p.day,
+               wd: new Date(Date.UTC(+p.year, +p.month - 1, +p.day)).getUTCDay() };
+  }catch(e){}
+  const z = n => String(n).padStart(2, '0');
+  return { iso: d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()), wd: d.getDay() };
+}
+
+/* ---------- Щотижневий санітарний день ----------
+   Вікно з адмінки: «закриваємось у понеділок о 00:00, відкриваємось у
+   вівторок о 00:00». Рахуємо хвилину тижня від неділі 00:00 — день ×
+   1440 + хвилина доби. Вікно може переходити через кінець тижня
+   (з неділі на понеділок), тоді «від» більше за «до». SHOP.week
+   заповнює db.js; null — санітарного дня щотижня немає. */
+function inWeekWindow(wd, min){
+  const w = SHOP.week; if(!w) return false;
+  const x = wd * 1440 + min;
+  return w.from < w.to ? (x >= w.from && x < w.to) : (x >= w.from || x < w.to);
+}
+
+/* Чи приймаємо замовлення в цю хвилину: у межах годин прийому
+   і поза санітарним вікном. */
+function openAt(wd, min){
+  const f = hm(SHOP.openFrom), t = hm(SHOP.openTo);
+  if(f != null && t != null && t > f && (min < f || min >= t)) return false;
+  return !inWeekWindow(wd, min);
+}
+
+const WD_ACC = ['неділю','понеділок','вівторок','середу','четвер','пʼятницю','суботу'];
+/* '' — сьогодні, « завтра», « у вівторок»… */
+const dayLabel = i => i === 0 ? '' : i === 1 ? ' завтра' : ' у ' + WD_ACC[kyivDay(i).wd];
+const hhmm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+
+/* Найближча хвилина, коли приймаємо замовлення, і до котрої того дня
+   приймаємо. Хвилина за хвилиною, наперед на вісім днів — так межі
+   виходять точними за будь-якого вікна, а це лише кілька тисяч
+   дешевих перевірок. */
+function nextOpening(){
+  const now = nowMin();
+  for(let i = 0; i <= 8; i++){
+    const wd = kyivDay(i).wd;
+    for(let m = i ? 0 : now; m < 1440; m++){
+      if(!openAt(wd, m)) continue;
+      let e = m; while(e < 1440 && openAt(wd, e)) e++;
+      return { i, wd, from: m, to: e };
+    }
+  }
+  return null;
+}
+
+/* null — години не задані; інакше кажемо, відчинено зараз чи ні.
+   Зачинено — from/to/label кажуть, коли й на який день відкриємось;
+   відчинено — to каже, до котрої (раніше закриття, якщо сьогодні
+   починається санітарне вікно). */
 function openState(){
   const f=hm(SHOP.openFrom), t=hm(SHOP.openTo);
   if(f==null||t==null||t<=f) return null;
-  const now = nowMin();
-  return { open: now>=f && now<t, from:SHOP.openFrom, to:SHOP.openTo };
+  const n = nextOpening(); if(!n) return null;
+  return { open: n.i === 0 && n.from === nowMin(),
+           from: hhmm(n.from), to: hhmm(n.to), label: dayLabel(n.i) };
 }
 /* Умови доставки на головній. Числа були вписані просто в розмітку,
    тому зміна в адмінці міняла лише розрахунок у кошику, а на сторінці
@@ -166,7 +228,8 @@ function renderDelivery(){
    Хоче поставити її не в кінці — може вписати {час} посеред тексту. */
 function statusLine(st){
   const msg = String((st.open ? SHOP.openMsg : SHOP.shutMsg) || '').trim();
-  const t   = st.open ? st.to : st.from;
+  // зачинено — ще й на який день: «відкриємось о 10:00 у вівторок»
+  const t   = st.open ? st.to : st.from + st.label;
   if(/\{час\}/.test(msg)) return msg.replace(/\{час\}/g, t);
   return msg ? msg + ' ' + t : t;
 }
@@ -189,6 +252,35 @@ function applyTimeBounds(){
    кухня зачинена, і замовлення все одно готуватимуть з відкриття.
    Тому до відкриття лишаємо тільки вибір конкретного часу. */
 const WHEN_AT = 'На конкретний час';
+
+/* На який день піде замовлення «на конкретний час»: найближчий, коли о
+   цій годині приймаємо, — сьогодні, якщо година ще попереду, інакше
+   далі. Санітарне вікно пропускаємо. -1 — о цій годині не приймаємо
+   ніколи (поза годинами роботи). */
+function slotDay(tMin){
+  const now = nowMin();
+  // сама година закриття («до 21:00») теж годиться — як і було раніше;
+  // перевіряємо її за хвилиною перед нею, що ще робоча
+  const m = tMin === hm(SHOP.openTo) ? tMin - 1 : tMin;
+  for(let i = 0; i <= 8; i++){
+    if(i === 0 && tMin <= now) continue;
+    if(openAt(kyivDay(i).wd, m)) return i;
+  }
+  return -1;
+}
+
+/* «на 14:30», «на 14:30 завтра», «на 14:30 у вівторок». Без дня кухня
+   гадала б, на коли замовлення, зроблене вночі чи напередодні
+   санітарного дня. */
+function whenText(){
+  const w = ($('#fWhen') || {}).value || '';
+  if(w !== WHEN_AT) return w;
+  const t = (($('#fTime') || {}).value || '').trim();
+  if(!t) return 'на —';
+  const i = hm(t) == null ? 0 : slotDay(hm(t));
+  return 'на ' + t + (i > 0 ? dayLabel(i) : '');
+}
+
 function applyWhenChoices(){
   const w = $('#fWhen'); if(!w) return;
   const st = openState();
@@ -208,11 +300,10 @@ function applyWhenChoices(){
   if(h){
     h.hidden = !shut;
     if(shut){
-      // після закриття найближчий можливий час — уже завтра вранці,
-      // а вдосвіта — ще сьогодні; людині це треба сказати прямо
-      const tomorrow = nowMin() >= hm(SHOP.openTo);
+      // найближчий день, коли приймаємо, з урахуванням санітарного вікна:
+      // у неділю ввечері сайт скаже «у вівторок», а не «завтра»
       h.textContent = 'Зараз зачинено — оберіть час від ' + st.from +
-                      ' і до ' + st.to + (tomorrow ? ' завтра' : '');
+                      ' і до ' + st.to + st.label;
     }
   }
 }
@@ -851,7 +942,7 @@ function orderData(){
     name : v('fName'),
     phone: v('fTel'),
     addr : mode==='Доставка' ? addr : '',
-    when : v('fWhen')==='На конкретний час' ? 'на '+(v('fTime')||'—') : v('fWhen'),
+    when : whenText(),
     pay  : $('input[name=pay]:checked')?.value || '',
     pers : v('fPers'),
     stick : v('fStick'),
@@ -876,7 +967,7 @@ function orderText(){
   const pay=$('input[name=pay]:checked')?.value||'—';
   const addr=[v('fStreet'),v('fHouse')&&'буд. '+v('fHouse'),
               v('fEnt')&&'підʼїзд '+v('fEnt')].filter(Boolean).join(', ');
-  const when=v('fWhen')==='На конкретний час' ? 'на '+(v('fTime')||'—') : v('fWhen');
+  const when=whenText();
   return [
     'НОВЕ ЗАМОВЛЕННЯ · FUJI SUSHI',
     '——————————————',
@@ -919,9 +1010,10 @@ function validate(){
      перевіряємо самі. */
   const w = $('#fWhen');
   if(w && w.value === WHEN_AT){
+    // годину шукаємо на найближчий день, коли о ній приймаємо, — тож
+    // санітарне вікно сюди теж враховано; -1 — поза годинами роботи
     const t = $('#fTime'), val = hm(t && t.value);
-    const f = hm(SHOP.openFrom), to = hm(SHOP.openTo);
-    const bad = val == null || (f != null && to != null && (val < f || val > to));
+    const bad = val == null || slotDay(val) < 0;
     if(t) t.classList.toggle('bad', bad);
     if(bad){
       toast(val == null

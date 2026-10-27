@@ -174,9 +174,31 @@ Promise.all([
   // написи біля графіка живуть тут же, поруч із самими годинами
   if(str(xs.open_msg)) SHOP.openMsg = str(xs.open_msg);
   if(str(xs.shut_msg)) SHOP.shutMsg = str(xs.shut_msg);
+
+  /* Санітарний день щотижня: з якого дня й години закриваємось і коли
+     відкриваємось, за Києвом. Порожній день «закриваємось» — вікна
+     немає. Хвилина тижня рахується від неділі 00:00. */
+  const wdOk = v => /^[0-6]$/.test(str(v));
+  const tm   = v => okTime(v) ? hm(str(v)) : 0;
+  SHOP.week = null;
+  if(wdOk(xs.wk_from_day) && wdOk(xs.wk_to_day)){
+    const from = Number(xs.wk_from_day) * 1440 + tm(xs.wk_from_time);
+    const to   = Number(xs.wk_to_day)   * 1440 + tm(xs.wk_to_time);
+    if(from !== to) SHOP.week = { from, to };
+  }
   try{ applyTimeBounds(); applyWhenChoices(); renderHours(); }catch(e){}
 
-  if(xs.dayoff) dayOffScreen(str(xs.msg) || 'Сьогодні санітарний день', str(xs.msg2) || SHOP.dayOff);
+  /* Екран санітарного дня: ручна галочка «сьогодні» (о 00:00 її знімає
+     сама база) або щотижневе вікно. Вікно може початися, поки сторінка
+     відкрита, — тому перевіряємо ще й щохвилини. */
+  const dayoffTitle = str(xs.msg) || 'Сьогодні санітарний день';
+  const dayoffNote  = str(xs.msg2) || SHOP.dayOff;
+  const closedNow = () => xs.dayoff === true || inWeekWindow(kyivDay(0).wd, nowMin());
+  if(closedNow()) dayOffScreen(dayoffTitle, dayoffNote);
+  setInterval(()=>{
+    if(!document.body.classList.contains('dayoff-on') && closedNow())
+      dayOffScreen(dayoffTitle, dayoffNote);
+  }, 60000);
 })
 .catch(()=>{ /* немає звʼязку — показуємо вбудоване меню */ dbReady(); });
 

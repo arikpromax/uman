@@ -651,7 +651,7 @@ function renderCond(){
 
 /* додатки перед оформленням */
 function renderAddons(){
-  const list=ITEMS.filter(i=>i.add);
+  const list=ITEMS.filter(i=>i.add && !i.na);   // відсутнє не пропонуємо
   $('#stAdd').innerHTML =
     `<div class="freebie">${icon('check')}<span><b>Набір соусів уже входить</b>Соєвий соус, імбир і васабі — один набір до кожного ролу, безкоштовно.</span></div>` +
     `<p class="st__h">Додати до замовлення</p>` +
@@ -766,8 +766,12 @@ function cardHTML(m){
           : '';
   // Будова як у меню, з якого брали приклад: фото зверху, а скляна
   // панель із текстом наїжджає на нього знизу.
-  return `<article class="card" data-open="${m.id}" role="button" tabindex="0">
-    <div class="card__img">${pic(m,320)}</div>
+  /* «Тимчасово немає в наявності» — позицію ставлять в адмінці. Картка
+     лишається в меню, щоб людина бачила, що страва в закладі є, але
+     сіра, з написом, і замовити її не можна. */
+  const na = !!m.na;
+  return `<article class="card${na?' card--na':''}" data-open="${m.id}" role="button" tabindex="0">
+    <div class="card__img">${pic(m,320)}${na?'<span class="card__na">Немає в наявності</span>':''}</div>
     <div class="card__in">
       ${/* плашки стоять у рядку з назвою, а не висять над фото:
             так картка виглядає однаково і зі знімком, і без нього */''}
@@ -780,7 +784,9 @@ function cardHTML(m){
       <div class="card__p${sale(m)?' sale':''}">${
         sale(m)?`<s><span class="cur">₴</span>${m.p}</s>`:''
       }<span class="cur">₴</span>${P(m)}</div>
-      <button class="card__add" data-add="${m.id}" aria-label="Додати ${m.n}">Додати</button>
+      ${na
+        ? `<span class="card__add card__add--na">Немає</span>`
+        : `<button class="card__add" data-add="${m.id}" aria-label="Додати ${m.n}">Додати</button>`}
     </div>
   </article>`;
 }
@@ -788,7 +794,15 @@ function cardHTML(m){
 /* ---------- спільні обробники ---------- */
 document.addEventListener('click',e=>{
   const a=e.target.closest('[data-add]');
-  if(a){ e.preventDefault(); addTo(a.dataset.add, a.closest('.card')?.querySelector('.card__img')||a); return; }
+  if(a){
+    e.preventDefault();
+    // запобіжник для будь-якої кнопки «Додати», навіть якщо десь
+    // сторінка ще не перемалювалась після зміни в адмінці
+    const it = byId(a.dataset.add);
+    if(it && it.na){ toast('Цієї позиції зараз немає в наявності'); return; }
+    addTo(a.dataset.add, a.closest('.card')?.querySelector('.card__img')||a);
+    return;
+  }
   const inc=e.target.closest('[data-inc]');
   if(inc){ cart[inc.dataset.inc]++; save(); renderCart(); return; }
   const dec=e.target.closest('[data-dec]');
@@ -1347,7 +1361,9 @@ function openProduct(id){
       <div class="pv__meta">${m.w||''}</div>
       <div class="pv__b">
         <span class="pv__p${sale(m)?' sale':''}">${sale(m)?`<s>${m.p}</s>`:''}${P(m)}<em> ₴</em></span>
-        <button class="btn" data-add="${m.id}"><span>Додати в кошик</span></button>
+        ${m.na
+          ? `<span class="btn btn--na">Тимчасово немає в наявності</span>`
+          : `<button class="btn" data-add="${m.id}"><span>Додати в кошик</span></button>`}
       </div>
     </div>`;
   const also=alsoFor(m);

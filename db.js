@@ -123,6 +123,7 @@ Promise.all([
       if(x.hot) it.hot = 1;
       if(x.veg) it.veg = 1;
       if(x.add) it.add = 1;
+      if(x.na)  it.na  = 1;   // «тимчасово немає в наявності» з адмінки
       if(x.ban) it.ban = 1;
       if(str(x.bs)) it.bs = str(x.bs);
       if(num(x.bo))  it.bo = num(x.bo);
@@ -142,6 +143,7 @@ Promise.all([
       if(num(x.promo)) it.promo = num(x.promo);
       if(x.week) it.week = 1;
       if(x.top)  it.top  = 1;
+      if(x.na)  it.na  = 1;   // «тимчасово немає в наявності» з адмінки
       if(x.ban)  it.ban  = 1;
       if(str(x.bs)) it.bs = str(x.bs);
       if(num(x.bo)) it.bo = num(x.bo);
@@ -156,7 +158,7 @@ Promise.all([
     // кошик міг посилатися на позиції, яких у базі вже немає
     try{
       let changed = false;
-      Object.keys(cart).forEach(id=>{ if(!byId(id)){ delete cart[id]; changed = true; } });
+      Object.keys(cart).forEach(id=>{ const it = byId(id); if(!it || it.na){ delete cart[id]; changed = true; } });
       if(changed) save();
     }catch(e){}
 

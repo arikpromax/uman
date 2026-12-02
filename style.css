@@ -222,7 +222,10 @@ h1,h2,h3{margin:0;font-weight:700;line-height:1.15;letter-spacing:-.01em}
 .banner{
   cursor:pointer;
   position:relative;flex:0 0 min(100%,var(--max));scroll-snap-align:center;
-  height:clamp(300px,44vw,420px);border-radius:var(--r-m);overflow:hidden;
+  /* форма 2 : 1 — під готові постери (1280 × 640 і подібні): тоді
+     банер-картинка заповнює рамку цілком, а банер страви просто має
+     трохи більше місця. На телефоні форму перевизначено нижче. */
+  aspect-ratio:2 / 1;border-radius:var(--r-m);overflow:hidden;
   /* суцільний колір: крізь напівпрозорий банер просвічувала фонова
      ілюстрація, і на її червоних ділянках він віддавав червоним */
   background:#0E0A0B;
@@ -935,7 +938,9 @@ body.dayoff-on #toCond,body.dayoff-on #toAdd,body.dayoff-on #toCheckout,body.day
    й заходив під нього. Тепер фото вміщається цілком, а текстовій
    колонці відведено рівно свою половину. */
 @media(max-width:640px){
-  .banner{height:auto;min-height:clamp(240px,60vw,300px)}
+  /* на телефоні банерові страви з текстом і фото поруч потрібна висота,
+     тож форма 2 : 1 тут не годиться — лишаємо, як було */
+  .banner{height:auto;aspect-ratio:auto;min-height:clamp(240px,60vw,300px)}
   .banner__art{right:8px;width:54%}
   .banner__art .pic{aspect-ratio:1;object-fit:contain;border-radius:14px;
     box-shadow:0 14px 30px rgba(0,0,0,.55)}

@@ -950,11 +950,18 @@ body.dayoff-on #toCond,body.dayoff-on #toAdd,body.dayoff-on #toCheckout,body.day
      рівно від середини — тексту лишаємо ліву половину */
   .banner__in{max-width:50%;padding:10px 4px 10px 14px}
   .banner__in h2{font-size:16px;line-height:1.15}
-  .banner__in p{display:none}
+  /* опис — до двох рядків, довший обривається трикрапкою */
+  .banner__in p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+    overflow:hidden;font-size:11.5px;line-height:1.35;margin-top:5px}
   .banner__tag{padding:3px 8px;font-size:10px;margin-bottom:6px}
   .banner__b{gap:6px;margin-top:8px}
   .banner__p{font-size:18px}
   .banner__b .btn{padding:8px 11px;font-size:11.5px}
+}
+/* на найвужчих телефонах (менше 360 px, як старий iPhone SE) опис уже
+   не вміщається в банер 2 : 1 — там лише назва, ціна й кнопка */
+@media(max-width:359px){
+  .banner__in p{display:none}
 }
 
 /* ---------- Банер на планшеті ----------

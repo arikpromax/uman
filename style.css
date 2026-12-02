@@ -222,10 +222,10 @@ h1,h2,h3{margin:0;font-weight:700;line-height:1.15;letter-spacing:-.01em}
 .banner{
   cursor:pointer;
   position:relative;flex:0 0 min(100%,var(--max));scroll-snap-align:center;
-  /* форма 2 : 1 — під готові постери (1280 × 640 і подібні): тоді
-     банер-картинка заповнює рамку цілком, а банер страви просто має
-     трохи більше місця. На телефоні форму перевизначено нижче. */
-  aspect-ratio:2 / 1;border-radius:var(--r-m);overflow:hidden;
+  /* форма 2,2 : 1 — трохи нижча за готові постери 2 : 1 (1280 × 640):
+     банер страви не такий високий, а постер заповнює рамку, підрізаючись
+     лише знизу (див. .banner__poster). На телефоні форму перевизначено нижче. */
+  aspect-ratio:2.2 / 1;border-radius:var(--r-m);overflow:hidden;
   /* суцільний колір: крізь напівпрозорий банер просвічувала фонова
      ілюстрація, і на її червоних ділянках він віддавав червоним */
   background:#0E0A0B;
@@ -1086,4 +1086,14 @@ body.dayoff-on #toCond,body.dayoff-on #toAdd,body.dayoff-on #toCheckout,body.day
 .banner--img[data-go]{cursor:pointer}
 .banner__blur{position:absolute;inset:-40px;background:center / cover no-repeat;
   filter:blur(30px) brightness(.45);transform:scale(1.08)}
-.banner__poster{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:contain}
+/* На компʼютері постер заповнює банер цілком (cover). Банер трохи нижчий
+   за постер 2 : 1, тож зайве йде знизу — верх із логотипом і заголовком
+   на постерах зазвичай найважливіший. На телефоні банер майже квадратний,
+   і там постер показуємо цілком, із розмитими полями (нижче). */
+.banner__poster{position:absolute;inset:0;z-index:1;width:100%;height:100%;
+  object-fit:cover;object-position:center top}
+/* Картинка зовсім іншої форми — квадратна, вертикальна чи надто
+   видовжена: заповнення обрізало б її наполовину, тож показуємо цілком
+   на розмитому тлі. Ставить клас index.html, коли картинка завантажилась. */
+.banner__poster--whole{object-fit:contain;object-position:center}
+@media(max-width:640px){.banner__poster{object-fit:contain;object-position:center}}

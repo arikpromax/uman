@@ -23,7 +23,7 @@ const csv  = v => str(v).split(/[,\n;]/).map(s=>s.trim()).filter(Boolean);
 
 Promise.all([
   fetch(DB_URL+'/items?site_id=eq.'+SITE_ID+
-        '&collection=in.(menu,sets,settings,cats,promos)&order=sort_order'+
+        '&collection=in.(menu,sets,settings,cats,promos,banners)&order=sort_order'+
         // sort_order потрібен саме тут: за ним сортуємо розділи вручну
         '&select=id,collection,title,price,image_url,extra,sort_order',{headers:{apikey:DB_KEY}}),
   fetch(DB_URL+'/texts?site_id=eq.'+SITE_ID+'&select=key,value',{headers:{apikey:DB_KEY}})
@@ -99,6 +99,15 @@ Promise.all([
     });
   }
 
+  /* ---------- 2в. Банери-картинки ----------
+     Готові постери для стрічки банерів на головній. Схований галочкою
+     «Тимчасово не показувати» чи без картинки — пропускаємо. */
+  IMGBAN.length = 0;
+  (by.banners || []).forEach(r=>{
+    const x = r.extra || {};
+    if(x.off || !/^https?:\/\//.test(str(r.image_url))) return;
+    IMGBAN.push({ img: str(r.image_url), cat: str(x.cat), bo: num(x.bo) });
+  });
   /* ---------- 3. Меню і сети з бази ---------- */
   const menu = by.menu || [], sets = by.sets || [];
   if(menu.length || sets.length){

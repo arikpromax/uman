@@ -1071,3 +1071,14 @@ body.dayoff-on #toCond,body.dayoff-on #toAdd,body.dayoff-on #toCheckout,body.day
   color:var(--ink-3)!important;box-shadow:none!important;
 }
 @media(max-width:520px){.card__na{left:8px;top:8px;font-size:10.5px;padding:4px 8px}}
+
+/* ---------- Банер-картинка ----------
+   Готовий постер з адмінки в тій самій рамці, що й банери страв: та сама
+   висота, кути, стрічка й крапки. Постер показуємо цілком (contain), а
+   поля, що лишаються на екрані іншої форми, заповнює він сам — розмитий
+   і притемнений, тож ні чорних, ні білих смуг. */
+.banner--img{cursor:default}
+.banner--img[data-go]{cursor:pointer}
+.banner__blur{position:absolute;inset:-40px;background:center / cover no-repeat;
+  filter:blur(30px) brightness(.45);transform:scale(1.08)}
+.banner__poster{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:contain}

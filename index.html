@@ -11,12 +11,12 @@
 <meta property="og:description" content="Роли, сети та вок з доставкою по Умані. Безкоштовно від 499 ₴.">
 <meta property="og:image" content="logo.jpg">
 <meta property="og:locale" content="uk_UA">
-<link rel="icon" href="favicon.png?v=20261121-1241" sizes="144x144" type="image/png">
+<link rel="icon" href="favicon.png?v=20261202-1620" sizes="144x144" type="image/png">
 <link rel="apple-touch-icon" href="logo.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261121-1241">
+<link rel="stylesheet" href="style.css?v=20261202-1620">
 </head>
 <body>
 
@@ -83,8 +83,8 @@
 <nav class="navbar" id="nav"></nav>
 <div id="cartWrap"></div>
 
-<script src="data.js?v=20261121-1241"></script>
-<script src="app.js?v=20261121-1241"></script>
+<script src="data.js?v=20261202-1620"></script>
+<script src="app.js?v=20261202-1620"></script>
 <script>
 mountShell('home');
 /* адресу меню проставляє скрипт; у розмітці вона стоїть лише як запасна */
@@ -102,6 +102,14 @@ function renderBanners(){
   $('#banners').hidden = $('#dots').hidden = BAN.length === 0;
 
   $('#banners').innerHTML = BAN.map(b=>{
+    /* Банер-картинка: готовий постер у тій самій рамці, що й банери
+       страв. Показуємо цілком, а поля, які лишаються на екрані іншої
+       форми, заповнює він сам — розмитий і притемнений. */
+    if(b.img) return `<div class="banner banner--img"${
+        b.cat ? ` data-go="${esc(b.cat)}" role="link" tabindex="0"` : ''}>
+      <div class="banner__blur" style="background-image:url('${esc(b.img)}')"></div>
+      <img class="banner__poster" src="${esc(b.img)}" alt="" decoding="async">
+    </div>`;
     const m = b.m, was = sale(m) ? m.p : null;
     return `<div class="banner" data-open="${m.id}" role="button" tabindex="0">
       <div class="banner__art">${pic(m, 300)}</div>
@@ -141,6 +149,16 @@ let auto = setInterval(()=>{
   bx.scrollTo({left:bx.clientWidth*next,behavior:'smooth'});
 },6000);
 bx.addEventListener('pointerdown',()=>clearInterval(auto));
+
+/* натискання на банер-картинку веде в обраний в адмінці розділ меню */
+const goBanner = g => {
+  location.href = g.dataset.go === 'all' ? MENU : MENU + '?c=' + encodeURIComponent(g.dataset.go);
+};
+bx.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if(g) goBanner(g); });
+bx.addEventListener('keydown', e => {
+  const g = e.target.closest('[data-go]');
+  if(g && e.key === 'Enter') goBanner(g);
+});
 
 /* ---------- розділи меню ---------- */
 function renderCats(){
@@ -182,7 +200,7 @@ $('#q').addEventListener('input',e=>{
   qgo = setTimeout(()=>goSearch(v), 700);
 });
 </script>
-<script src="fx.js?v=20261121-1241"></script>
-<script src="db.js?v=20261121-1241"></script>
+<script src="fx.js?v=20261202-1620"></script>
+<script src="db.js?v=20261202-1620"></script>
 </body>
 </html>

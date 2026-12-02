@@ -957,6 +957,17 @@ body.dayoff-on #toCond,body.dayoff-on #toAdd,body.dayoff-on #toCheckout,body.day
   .banner__b .btn{padding:8px 11px;font-size:11.5px}
 }
 
+/* ---------- Банер на планшеті ----------
+   Між телефоном і компʼютером діє компʼютерна розкладка, але банер
+   ще вузький: фото страви (52% ширини) виходило вище за саму рамку й
+   заходило на текст. Тут фото — квадрат на висоту банера, і тексту
+   лишається своя половина. */
+@media(min-width:641px) and (max-width:1024px){
+  .banner__art{right:14px;height:calc(100% - 28px);width:auto;aspect-ratio:1 / 1}
+  .banner__art .pic{width:100%;height:100%;object-fit:cover}
+  .banner__in{max-width:52%}
+}
+
 /* ---------- Сортування ----------
    На телефоні перелік малює система, тут лише вигляд закритого
    елемента: прибираємо стандартну стрілку й тло, лишаючи нашу кнопку. */

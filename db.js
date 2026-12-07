@@ -26,10 +26,20 @@ Promise.all([
         '&collection=in.(menu,sets,settings,cats,promos,banners)&order=sort_order'+
         // sort_order потрібен саме тут: за ним сортуємо розділи вручну
         '&select=id,collection,title,price,image_url,extra,sort_order',{headers:{apikey:DB_KEY}}),
-  fetch(DB_URL+'/texts?site_id=eq.'+SITE_ID+'&select=key,value',{headers:{apikey:DB_KEY}})
+  fetch(DB_URL+'/texts?site_id=eq.'+SITE_ID+'&select=key,value',{headers:{apikey:DB_KEY}}),
+  /* Чи оплачена підписка. Від неї залежить лише санітарний день (нижче).
+     Не відповіла база — вважаємо оплаченою: краще зайвий раз закритися
+     за розкладом, ніж зламати весь сайт через одну перевірку. */
+  fetch(DB_URL+'/rpc/site_paid',{method:'POST',
+        headers:{apikey:DB_KEY,'Content-Type':'application/json'},
+        body:JSON.stringify({sid:SITE_ID})})
+    .then(r=>r.ok ? r.json() : true).catch(()=>true)
 ])
-.then(rs=>{ if(rs.some(r=>!r.ok)) throw 0; return Promise.all(rs.map(r=>r.json())); })
-.then(([rows, texts])=>{
+.then(([a, b, paid])=>{
+  if(!a.ok || !b.ok) throw 0;
+  return Promise.all([a.json(), b.json(), paid !== false]);
+})
+.then(([rows, texts, paid])=>{
   const by = {};
   rows.forEach(r=>{ (by[r.collection] = by[r.collection] || []).push(r); });
 
@@ -192,7 +202,9 @@ Promise.all([
   const wdOk = v => /^[0-6]$/.test(str(v));
   const tm   = v => okTime(v) ? hm(str(v)) : 0;
   SHOP.week = null;
-  if(wdOk(xs.wk_from_day) && wdOk(xs.wk_to_day)){
+  // санітарний день — лише за оплаченої підписки; прострочена — сайт
+  // не закривається ні за розкладом, ні за галочкою, працює як завжди
+  if(paid && wdOk(xs.wk_from_day) && wdOk(xs.wk_to_day)){
     const from = Number(xs.wk_from_day) * 1440 + tm(xs.wk_from_time);
     const to   = Number(xs.wk_to_day)   * 1440 + tm(xs.wk_to_time);
     if(from !== to) SHOP.week = { from, to };
@@ -204,7 +216,7 @@ Promise.all([
      відкрита, — тому перевіряємо ще й щохвилини. */
   const dayoffTitle = str(xs.msg) || 'Сьогодні санітарний день';
   const dayoffNote  = str(xs.msg2) || SHOP.dayOff;
-  const closedNow = () => xs.dayoff === true || inWeekWindow(kyivDay(0).wd, nowMin());
+  const closedNow = () => paid && (xs.dayoff === true || inWeekWindow(kyivDay(0).wd, nowMin()));
   if(closedNow()) dayOffScreen(dayoffTitle, dayoffNote);
   setInterval(()=>{
     if(!document.body.classList.contains('dayoff-on') && closedNow())
